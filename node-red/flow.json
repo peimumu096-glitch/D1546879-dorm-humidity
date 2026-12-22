@@ -1,0 +1,389 @@
+[
+    {
+        "id": "tab_dorm_hum",
+        "type": "tab",
+        "label": "宿舍溫濕度監控",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "mqtt_in_table",
+        "type": "mqtt in",
+        "z": "tab_dorm_hum",
+        "name": "DHT11 資料",
+        "topic": "D1546879/aita/esp32/table",
+        "qos": "1",
+        "datatype": "auto",
+        "broker": "broker_clearsky",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 140,
+        "wires": [
+            [
+                "json_parse",
+                "debug_raw"
+            ]
+        ]
+    },
+    {
+        "id": "json_parse",
+        "type": "json",
+        "z": "tab_dorm_hum",
+        "name": "解析 JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 300,
+        "y": 140,
+        "wires": [
+            [
+                "fn_split_metrics"
+            ]
+        ]
+    },
+    {
+        "id": "fn_split_metrics",
+        "type": "function",
+        "z": "tab_dorm_hum",
+        "name": "拆分溫濕度與狀態",
+        "func": "const d = msg.payload || {};\nconst stateMap = { safe: '正常 (40-70%)', high: '太高 (>70%)', error: '異常 (<40%或無效)' };\nconst humMsg = { payload: d.hum };\nconst tempMsg = { payload: d.temp };\nconst stateMsg = { payload: stateMap[d.state] || d.state || '未知' };\nreturn [humMsg, tempMsg, stateMsg];",
+        "outputs": 3,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 140,
+        "wires": [
+            [
+                "ui_gauge_hum",
+                "ui_chart_hum"
+            ],
+            [
+                "ui_text_temp"
+            ],
+            [
+                "ui_text_state"
+            ]
+        ]
+    },
+    {
+        "id": "debug_raw",
+        "type": "debug",
+        "z": "tab_dorm_hum",
+        "name": "MQTT Debug",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "mqtt_in_status",
+        "type": "mqtt in",
+        "z": "tab_dorm_hum",
+        "name": "裝置狀態",
+        "topic": "<學號>/aita/esp32/status",
+        "qos": "1",
+        "datatype": "auto",
+        "broker": "broker_clearsky",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 240,
+        "wires": [
+            [
+                "ui_text_status"
+            ]
+        ]
+    },
+    {
+        "id": "fn_build_cmd",
+        "type": "function",
+        "z": "tab_dorm_hum",
+        "name": "組裝控制指令",
+        "func": "const ctx = flow;\nconst maxH = msg.topic === 'max_humidity' ? Number(msg.payload) : Number(ctx.get('max_humidity') ?? 60);\nconst ledEn = msg.topic === 'led_enabled' ? Boolean(msg.payload) : Boolean(ctx.get('led_enabled') ?? true);\nctx.set('max_humidity', maxH);\nctx.set('led_enabled', ledEn);\nmsg.payload = JSON.stringify({ min_humidity: 40, max_humidity: maxH, led_enabled: ledEn });\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 340,
+        "wires": [
+            [
+                "mqtt_out_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_out_cmd",
+        "type": "mqtt out",
+        "z": "tab_dorm_hum",
+        "name": "下發 CMD",
+        "topic": "<學號>/aita/esp32/cmd",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker_clearsky",
+        "x": 650,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "ui_gauge_hum",
+        "type": "ui_gauge",
+        "z": "tab_dorm_hum",
+        "name": "濕度儀表",
+        "group": "ui_group_monitor",
+        "order": 1,
+        "width": 6,
+        "height": 4,
+        "gtype": "gage",
+        "title": "濕度 (%)",
+        "label": "%",
+        "format": "{{value}}",
+        "min": 0,
+        "max": 100,
+        "colors": [
+            "#eab308",
+            "#22c55e",
+            "#ef4444"
+        ],
+        "seg1": "40",
+        "seg2": "70",
+        "diff": false,
+        "className": "",
+        "x": 720,
+        "y": 90,
+        "wires": []
+    },
+    {
+        "id": "ui_chart_hum",
+        "type": "ui_chart",
+        "z": "tab_dorm_hum",
+        "name": "濕度趨勢圖",
+        "group": "ui_group_monitor",
+        "order": 2,
+        "width": 6,
+        "height": 4,
+        "label": "濕度變化",
+        "chartType": "line",
+        "legend": "false",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "",
+        "dot": false,
+        "ymin": "0",
+        "ymax": "100",
+        "removeOlder": 1,
+        "removeOlderPoints": "",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#3b82f6",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 730,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_text_temp",
+        "type": "ui_text",
+        "z": "tab_dorm_hum",
+        "group": "ui_group_monitor",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "溫度顯示",
+        "label": "",
+        "format": "{{msg.payload}} °C",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": "",
+        "color": "#000000",
+        "x": 720,
+        "y": 190,
+        "wires": []
+    },
+    {
+        "id": "ui_text_state",
+        "type": "ui_text",
+        "z": "tab_dorm_hum",
+        "group": "ui_group_monitor",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "狀態燈號說明",
+        "label": "",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": "",
+        "color": "#000000",
+        "x": 730,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "ui_text_status",
+        "type": "ui_text",
+        "z": "tab_dorm_hum",
+        "group": "ui_group_monitor",
+        "order": 5,
+        "width": 6,
+        "height": 1,
+        "name": "連線狀態",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "x": 340,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "ui_numeric_max",
+        "type": "ui_numeric",
+        "z": "tab_dorm_hum",
+        "name": "上限門檻",
+        "label": "高濕門檻 (%)",
+        "tooltip": "",
+        "group": "ui_group_ctrl",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "wrap": false,
+        "passthru": true,
+        "topic": "max_humidity",
+        "topicType": "str",
+        "format": "{{value}}",
+        "min": "40",
+        "max": "70",
+        "step": "1",
+        "className": "",
+        "x": 160,
+        "y": 320,
+        "wires": [
+            [
+                "fn_build_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "ui_switch_led",
+        "type": "ui_switch",
+        "z": "tab_dorm_hum",
+        "name": "LED 開關",
+        "label": "啟用 LED 燈號",
+        "group": "ui_group_ctrl",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "decouple": "false",
+        "topic": "led_enabled",
+        "topicType": "str",
+        "x": 160,
+        "y": 380,
+        "wires": [
+            [
+                "fn_build_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "broker_clearsky",
+        "type": "mqtt-broker",
+        "name": "ClearSky MQTT",
+        "broker": "mqtt.clearsky.idv.tw",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "D1546879/esp32/data/dht11",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "ui_group_monitor",
+        "type": "ui_group",
+        "name": "即時監測",
+        "tab": "ui_tab_dorm",
+        "order": 1,
+        "disp": true,
+        "width": "6"
+    },
+    {
+        "id": "ui_group_ctrl",
+        "type": "ui_group",
+        "name": "遠端控制",
+        "tab": "ui_tab_dorm",
+        "order": 2,
+        "disp": true,
+        "width": "6"
+    },
+    {
+        "id": "ui_tab_dorm",
+        "type": "ui_tab",
+        "name": "宿舍濕度",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "44b6432308ff311d",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]
