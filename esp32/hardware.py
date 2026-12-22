@@ -1,6 +1,6 @@
 import time
-import dht
-from machine import Pin
+import dht  # type: ignore
+from machine import Pin  # type: ignore
 
 
 class HumidityDevice:

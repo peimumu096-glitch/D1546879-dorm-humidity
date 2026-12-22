@@ -1,5 +1,5 @@
 try:
-    import wifi_config as cfg
+    import wifi_config as cfg  # type: ignore
 except ImportError:
     cfg = None
 
